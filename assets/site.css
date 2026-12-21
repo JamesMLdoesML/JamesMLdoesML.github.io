@@ -92,6 +92,27 @@ h1 { font-size: 50px; font-weight: 700; line-height: 1.1; color: var(--strong); 
 .description { font-size: 1.3em; line-height: 1.45; color: var(--quiet); margin: 0; max-width: 34em; text-wrap: pretty; }
 .subpage-title { padding-block: 52px 18px; }
 .subpage-title h1 { margin-bottom: 12px; }
+.reading-index {
+  display: grid;
+  gap: 6px;
+  border-left: 1px solid var(--hair-strong);
+  padding-left: 14px;
+  margin-block: 0 32px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.reading-index a { color: var(--muted); }
+.reading-sections { max-width: 648px; min-width: 0; }
+.reading-sections section + section { margin-top: 3.5rem; }
+.reading-sections h2 { margin: 0; scroll-margin-top: 1.5rem; }
+.reading-sections ul { list-style: none; margin: 0; padding: 0; }
+.reading-sections li { padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.reading-sections cite { display: block; font: normal 1.18rem/1.35 var(--math); color: var(--strong); }
+.reading-credit { display: block; margin-top: 3px; font-size: 0.82rem; line-height: 1.5; color: var(--muted); }
+@media (min-width: 1080px) {
+  .reading-layout { display: grid; grid-template-columns: 140px 648px; gap: 28px; }
+  .reading-index { position: sticky; top: 2rem; align-self: start; margin: 0; gap: 14px; }
+}
 .essay-title { padding-block: 52px 24px; }
 .essay-title h1 { max-width: 13em; font-size: 44px; }
 .essay-title .description { max-width: 31em; }
