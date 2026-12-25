@@ -136,7 +136,6 @@ def rss(check=False):
 
     ET.indent(tree)
     contents = (b'<?xml version="1.0" encoding="utf-8"?>\n'
-                b'<?xml-stylesheet type="text/xsl" href="../assets/rss.xsl"?>\n'
                 + ET.tostring(tree, encoding="utf-8") + b"\n")
     target = ROOT / FEED_PATH
     if check:
