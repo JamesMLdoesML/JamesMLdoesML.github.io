@@ -153,7 +153,7 @@ def stage():
     if staging.exists():
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
-    for path in [*pages(), ROOT / "sitemap.xml", ROOT / FEED_PATH, ROOT / ".nojekyll"]:
+    for path in [*pages(), ROOT / "robots.txt", ROOT / "sitemap.xml", ROOT / FEED_PATH, ROOT / ".nojekyll"]:
         target = staging / path.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)

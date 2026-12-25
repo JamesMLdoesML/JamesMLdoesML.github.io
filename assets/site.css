@@ -107,7 +107,8 @@ h1 { font-size: 50px; font-weight: 700; line-height: 1.1; color: var(--strong); 
 .reading-sections h2 { margin: 0; scroll-margin-top: 1.5rem; }
 .reading-sections ul { list-style: none; margin: 0; padding: 0; }
 .reading-sections li { padding: 12px 0; border-bottom: 1px solid var(--hair); }
-.reading-sections cite { display: block; font: normal 1.18rem/1.35 var(--math); color: var(--strong); }
+.reading-sections cite { display: inline; font: normal 1.18rem/1.35 var(--math); color: var(--strong); }
+.reading-type { margin-inline-start: 0.4em; font-size: 0.8rem; color: var(--muted); }
 .reading-credit { display: block; margin-top: 3px; font-size: 0.82rem; line-height: 1.5; color: var(--muted); }
 @media (min-width: 1080px) {
   .reading-layout { display: grid; grid-template-columns: 140px 648px; gap: 28px; }
