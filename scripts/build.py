@@ -135,7 +135,9 @@ def rss(check=False):
         ET.SubElement(item, "pubDate").text = format_datetime(date.astimezone(timezone.utc), usegmt=True)
 
     ET.indent(tree)
-    contents = ET.tostring(tree, encoding="utf-8", xml_declaration=True) + b"\n"
+    contents = (b'<?xml version="1.0" encoding="utf-8"?>\n'
+                b'<?xml-stylesheet type="text/xsl" href="../assets/rss.xsl"?>\n'
+                + ET.tostring(tree, encoding="utf-8") + b"\n")
     target = ROOT / FEED_PATH
     if check:
         if not target.is_file() or target.read_bytes() != contents:
