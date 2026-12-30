@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize series labels, generate the sitemap and RSS feed, and stage public files."""
+"""Synchronize series labels, generate the sitemap, Atom and RSS feeds, and stage public files."""
 import argparse
 from datetime import datetime, timezone
 from email.utils import format_datetime
@@ -11,11 +11,14 @@ import re
 import shutil
 import subprocess
 import sys
+from urllib.parse import urljoin
+from xml.dom import minidom
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://jamesmldoesml.github.io"
 FEED_PATH = "blogs/rss.xml"
+ATOM_PATH = "blogs/feed.xml"
 ATOM_NS = "http://www.w3.org/2005/Atom"
 
 
@@ -97,9 +100,51 @@ def sitemap():
     (ROOT / "sitemap.xml").write_bytes(ET.tostring(tree, encoding="utf-8", xml_declaration=True))
 
 
+def article_body(source, url):
+    match = re.search(r"<article\b[^>]*>(.*?)</article>", source, re.S | re.I)
+    if not match:
+        raise SystemExit(f"Missing article body for {url}")
+    body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", match[1], flags=re.S | re.I)
+
+    # Readers may display the HTML outside the post's original directory.
+    def absolute(match):
+        link = urljoin(url, html.unescape(match[3]))
+        return f'{match[1]}="{html.escape(link)}"'
+
+    return re.sub(r"""\b(href|src|poster)=(["'])(.*?)\2""", absolute, body.strip())
+
+
+def write_feed(path, tree, check):
+    ET.indent(tree)
+    # Keep embedded HTML readable in the browser's native XML view.
+    doc = minidom.parseString(ET.tostring(tree, encoding="utf-8"))
+    for tag in ("content", "content:encoded", "summary"):
+        for node in doc.getElementsByTagName(tag):
+            value = node.firstChild.data
+            node.removeChild(node.firstChild)
+            for i, chunk in enumerate(value.split("]]>")):
+                if i:
+                    node.appendChild(doc.createTextNode("]]>"))
+                node.appendChild(doc.createCDATASection(chunk))
+    doc.insertBefore(doc.createProcessingInstruction(
+        "xml-stylesheet", 'type="text/css" href="../assets/feed.css"'), doc.documentElement)
+    contents = doc.toxml(encoding="utf-8").replace(b"?>", b"?>\n", 2) + b"\n"
+    ET.fromstring(contents)
+    write_generated(path, contents, check)
+
+
+def write_generated(path, contents, check):
+    target = ROOT / path
+    if check:
+        if not target.is_file() or target.read_bytes() != contents:
+            raise SystemExit(f"Run python3 scripts/build.py to regenerate {path}")
+    else:
+        target.write_bytes(contents)
+
+
 def rss(check=False):
     ET.register_namespace("atom", ATOM_NS)
-    tree = ET.Element("rss", version="2.0")
+    tree = ET.Element("rss", version="2.0", **{"xmlns:content": "http://purl.org/rss/1.0/modules/content/"})
     channel = ET.SubElement(tree, "channel")
     ET.SubElement(channel, "title").text = "Blog · James Ming Liang Ang"
     ET.SubElement(channel, "link").text = f"{ORIGIN}/blogs/"
@@ -108,9 +153,20 @@ def rss(check=False):
     ET.SubElement(channel, f"{{{ATOM_NS}}}link", href=f"{ORIGIN}/{FEED_PATH}",
                   rel="self", type="application/rss+xml")
 
+    feed = ET.Element("feed", xmlns=ATOM_NS, **{"xml:lang": "en"})
+    ET.SubElement(feed, "link", href=f"{ORIGIN}/{ATOM_PATH}", rel="self", type="application/atom+xml")
+    ET.SubElement(feed, "link", href=channel.findtext("link"), rel="alternate", type="text/html")
+    updated = ET.SubElement(feed, "updated")
+    ET.SubElement(feed, "id").text = f"{ORIGIN}/{ATOM_PATH}"
+    ET.SubElement(feed, "title").text = channel.findtext("title")
+    ET.SubElement(feed, "subtitle").text = channel.findtext("description")
+    author = "James Ming Liang Ang"
+    ET.SubElement(ET.SubElement(feed, "author"), "name").text = author
+
     entries = []
     for path in sorted(ROOT.glob("blogs/*/index.html")):
-        article = ArticleMetadata(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        article = ArticleMetadata(source)
         published = article.metadata.get("article:published_time")
         if published is None:
             continue
@@ -124,9 +180,15 @@ def rss(check=False):
             raise SystemExit(f"{path.relative_to(ROOT)}: invalid article:published_time {published!r}") from None
         if date.tzinfo is None:
             date = date.replace(tzinfo=timezone.utc)
-        entries.append((date, article.canonical, title, description))
+        modified = datetime.fromisoformat(article.metadata.get("article:modified_time", published))
+        if modified.tzinfo is None:
+            modified = modified.replace(tzinfo=timezone.utc)
+        entries.append((date, article.canonical, title, description, modified, article_body(source, article.canonical)))
 
-    for date, url, title, description in sorted(entries, reverse=True):
+    if not entries:
+        raise SystemExit("No published articles found for the feeds")
+    updated.text = max(row[4] for row in entries).isoformat()
+    for date, url, title, description, modified, body in sorted(entries, reverse=True):
         item = ET.SubElement(channel, "item")
         ET.SubElement(item, "title").text = title
         ET.SubElement(item, "link").text = url
@@ -134,15 +196,30 @@ def rss(check=False):
         ET.SubElement(item, "description").text = description
         ET.SubElement(item, "pubDate").text = format_datetime(date.astimezone(timezone.utc), usegmt=True)
 
-    ET.indent(tree)
-    contents = (b'<?xml version="1.0" encoding="utf-8"?>\n'
-                + ET.tostring(tree, encoding="utf-8") + b"\n")
-    target = ROOT / FEED_PATH
-    if check:
-        if not target.is_file() or target.read_bytes() != contents:
-            raise SystemExit(f"Run python3 scripts/build.py to regenerate {FEED_PATH}")
-    else:
-        target.write_bytes(contents)
+        ET.SubElement(item, "content:encoded").text = body
+
+        entry = ET.SubElement(feed, "entry")
+        ET.SubElement(entry, "title").text = title
+        ET.SubElement(entry, "link", href=url, rel="alternate", type="text/html", title=title)
+        ET.SubElement(entry, "published").text = date.isoformat()
+        ET.SubElement(entry, "updated").text = modified.isoformat()
+        ET.SubElement(entry, "id").text = url
+        ET.SubElement(entry, "content", type="html", **{"xml:base": url}).text = body
+        ET.SubElement(ET.SubElement(entry, "author"), "name").text = author
+        ET.SubElement(entry, "summary", type="html").text = html.escape(description)
+
+    template = (ROOT / "scripts/subscribe.html").read_text(encoding="utf-8")
+    posts = []
+    for date, url, title, description, *_ in sorted(entries, reverse=True):
+        posts.append(f'''    <article>
+      <time datetime="{date.date()}">{date:%d %B %Y}</time>
+      <h3><a href="{html.escape(url)}">{html.escape(title)}</a></h3>
+      <p>{html.escape(description)}</p>
+    </article>''')
+    preview = template.replace("<!-- posts -->", "\n".join(posts)).replace("{{feed_url}}", f"{ORIGIN}/{FEED_PATH}")
+    write_generated("blogs/subscribe.html", preview.encode("utf-8"), check)
+    write_feed(ATOM_PATH, feed, check)
+    write_feed(FEED_PATH, tree, check)
 
 
 def stage():
@@ -152,7 +229,7 @@ def stage():
     if staging.exists():
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
-    for path in [*pages(), ROOT / "robots.txt", ROOT / "sitemap.xml", ROOT / FEED_PATH, ROOT / ".nojekyll"]:
+    for path in [*pages(), ROOT / "robots.txt", ROOT / "sitemap.xml", ROOT / FEED_PATH, ROOT / ATOM_PATH, ROOT / ".nojekyll"]:
         target = staging / path.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
@@ -177,11 +254,11 @@ def stage():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check catalog and RSS freshness without writing files")
+    parser.add_argument("--check", action="store_true", help="Check catalog and feed freshness without writing files")
     args = parser.parse_args()
     synchronize(args.check)
     rss(args.check)
     if not args.check:
         sitemap()
         stage()
-        print("Built dist/; series labels, sitemap and RSS feed synchronized.")
+        print("Built dist/; series labels, sitemap, Atom and RSS feeds synchronized.")

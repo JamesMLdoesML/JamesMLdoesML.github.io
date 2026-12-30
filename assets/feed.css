@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --link: light-dark(#004276, #91caff);
+  --line: light-dark(#ddd, #434343);
+  --muted: light-dark(#595959, #bbb);
+  background: Canvas;
+  color: CanvasText;
+  font: 1.125rem/1.55 Georgia, serif;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+body { margin: 0; }
+main, channel, feed {
+  display: block;
+  max-width: 38rem;
+  margin: auto;
+  padding: clamp(2rem, 7vw, 5rem) 1.2rem;
+  overflow-wrap: anywhere;
+}
+a { color: var(--link); text-underline-offset: .16em; }
+h1, channel > title, feed > title {
+  display: block;
+  margin: 1em 0 .4em;
+  font: bold clamp(2rem, 6vw, 2.7rem)/1.14 Georgia, serif;
+  letter-spacing: -.035em;
+}
+p { margin: .6em 0; }
+.address { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1.25rem 0 .3rem; }
+input, button { padding: .75rem; border: 1px solid var(--line); border-radius: .35rem; font-size: .85rem; }
+input { flex: 1 1 24rem; min-width: 0; }
+button { cursor: pointer; background: var(--link); color: Canvas; font-weight: bold; }
+small, time, pubDate, published, [role="status"], main > a, channel > link[rel="self"], feed > id {
+  font: .83rem/1.6 system-ui, sans-serif;
+}
+small, time, pubDate, published { color: var(--muted); }
+h2 {
+  display: block;
+  margin: 2.5rem 0 1rem;
+  font: bold 1rem system-ui, sans-serif;
+}
+article, item, entry { display: block; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+h3, item > title, entry > title { display: block; font-size: 1.35rem; line-height: 1.25; margin: .3rem 0; }
+h3 a { text-decoration: none; }
+h3 a:hover { text-decoration: underline; }
+
+/* Native XML view. Readers consume the complete HTML independently. */
+rss { display: block; }
+channel > *, feed > *, item > *, entry > * { display: none; }
+channel > title, feed > title, item > title, entry > title,
+channel > item, feed > entry, channel > description, feed > subtitle,
+item > description, entry > summary, item > pubDate, entry > published { display: block; }
+channel > link[href]::after { content: attr(href); }
+channel > link[rel="self"], feed > id { display: block; user-select: all; color: var(--link); }
+channel > description::after, feed > subtitle::after {
+  content: "To subscribe, paste this page’s address into your feed reader.";
+  display: block;
+  margin-top: 1rem;
+  font: .9rem/1.6 system-ui, sans-serif;
+}
+channel > item:first-of-type, feed > entry:first-of-type { margin-top: 2rem; }
+item > title, entry > title { font-weight: bold; }
+item > pubDate, entry > published { margin-top: .6rem; }

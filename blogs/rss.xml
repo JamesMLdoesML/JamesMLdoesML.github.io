@@ -1,17 +1,357 @@
 <?xml version="1.0" encoding="utf-8"?>
-<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+<?xml-stylesheet type="text/css" href="../assets/feed.css"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
   <channel>
     <title>Blog · James Ming Liang Ang</title>
     <link>https://jamesmldoesml.github.io/blogs/</link>
     <description>Primers and essays by James Ming Liang Ang.</description>
     <language>en</language>
-    <atom:link href="https://jamesmldoesml.github.io/blogs/rss.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="https://jamesmldoesml.github.io/blogs/rss.xml" rel="self" type="application/rss+xml"/>
     <item>
       <title>Training Dynamics</title>
       <link>https://jamesmldoesml.github.io/blogs/learning-dynamics/</link>
       <guid isPermaLink="true">https://jamesmldoesml.github.io/blogs/learning-dynamics/</guid>
       <description>Training Dynamics. A taster by James Ming Liang Ang.</description>
       <pubDate>Fri, 16 Oct 2026 00:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<div id="notes-panel">
+    <div class="row">
+      <p class="prerequisites-note"><strong>Prerequisites.</strong> Algebra up to quadratic equations and basic calculus. The proof in <a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#all-models-are-wrong">Section 3</a> uses a little real analysis, but you can skip it and still follow the main ideas.</p>
+    </div>
+    <section class="row" aria-labelledby="what-is-learning-dynamics">
+      <h2 id="what-is-learning-dynamics">1. What is training dynamics about?</h2>
+        <div class="margin-annotated">
+        <p>One idea gaining traction in efforts to build a science of AI is to study how models change as they learn (i.e., their training dynamics). Recent papers make this case explicitly: <a href="https://proceedings.mlr.press/v306/biderman26a.html"><em>Position: Don’t Just “Fix it in Post”: A Science of AI Must Study Training Dynamics</em></a> from ICML 2026 argues that understanding model behaviour requires studying the training processes that produce it, while <a href="https://arxiv.org/html/2604.21691v1"><em>There Will Be a Scientific Theory of Deep Learning</em></a> outlines an emerging “mechanics” of learning, built around quantitative predictions of how neural networks evolve during training.</p>
+          <aside class="margin-note"><p><strong>The ML research community.</strong> <a href="https://icml.cc/">ICML</a>, <a href="https://neurips.cc/">NeurIPS</a>, and <a href="https://iclr.cc/">ICLR</a> are three of machine learning’s largest and most influential conferences. Researchers review one another’s papers and present accepted work. These meetings help people share ideas, find collaborators, and shape which questions receive attention.</p></aside>
+        </div>
+        <p>So what is training dynamics? Broadly, it is the study of how a model’s parameters, representations, and predictions evolve during training, and how that evolution depends on the data, architecture, and learning algorithm. A useful formulation, in my opinion, comes from <a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#ref-ren-sutherland-2025">Ren and Sutherland’s (2025)</a> <em>Learning Dynamics of LLM Finetuning</em>, which received an <a href="https://blog.iclr.cc/2025/04/22/announcing-the-outstanding-paper-awards-at-iclr-2025/">Outstanding Paper Award at ICLR 2025</a>. In particular, they frame training dynamics as studying:</p>
+        <figure class="learning-definition" aria-labelledby="training-dynamics-question">
+          <div class="definition-mapping">
+            <div class="definition-parameters">
+              <div class="definition-symbol">\(\Delta\theta\)</div>
+              <p>Change in parameters</p>
+            </div>
+            <div class="definition-arrow" aria-hidden="true">⟶</div>
+            <div class="definition-predictions">
+              <div class="definition-symbol">\(\Delta f\)<span class="definition-question">?</span></div>
+              <p>Change in predictions</p>
+            </div>
+          </div>
+          <figcaption id="training-dynamics-question">How does a change in the model’s <span class="definition-parameters">parameters</span> translate into a change in its <span class="definition-predictions">predictions</span>?</figcaption>
+        </figure>
+
+        <p>To study training dynamics, we first introduce gradient descent, the algorithm underlying many widely used methods for training neural networks. We measure how well a network fits the training data using an objective function, often called the loss function. A lower loss indicates a better fit, and the goal of gradient descent is to minimise it.</p>
+        <p>Ideally, we would find the minimiser analytically, much as we solve familiar calculus problems about maximising an area or minimising a volume. For neural networks, however, the objective is generally too complex to solve this way. Instead, gradient descent improves the parameters through a sequence of small updates, as shown in the pseudocode below.</p>
+        <figure class="algorithm-pseudocode" aria-labelledby="gradient-descent-algorithm">
+          <figcaption>
+            <span class="algorithm-label">Algorithm · Full-batch</span>
+            <h3 id="gradient-descent-algorithm">Gradient descent</h3>
+          </figcaption>
+          <div class="algorithm-math">
+          \[
+          \begin{array}{l}
+          \text{Initialise weights } \class{algorithm-weights}{\theta_0}. \\[4pt]
+          \text{Choose learning rate } \class{algorithm-rate}{\eta} > 0 \text{ and step count } K. \\[10pt]
+          \end{array}
+          \]
+          </div>
+          <p class="algorithm-comment"><span aria-hidden="true">▷</span> The block below is a “for loop”: it runs the instructions inside it sequentially, one line at a time, before starting the next repetition. Here, it calculates the gradient and then updates the weights, repeating this sequence \(K\) times in total.</p>
+          <div class="algorithm-math">
+          \[
+          \begin{array}{l}
+          \textbf{for } k = 0,\ldots,K-1 \textbf{ do} \\[6pt]
+          \qquad \class{algorithm-weights}{\theta_{k+1}} \gets \class{algorithm-weights}{\theta_k} - \class{algorithm-rate}{\eta}\,\nabla L_{\mathcal{D}}(\class{algorithm-weights}{\theta_k})  \\[6pt]
+          \textbf{end for} \\[10pt]
+          \textbf{return } \class{algorithm-weights}{\theta_K}
+          \end{array}
+          \]
+          </div>
+          <p class="algorithm-legend"><span class="algorithm-weights">\(\theta\) weights</span><span class="algorithm-gradient">\(g\) gradient</span><span class="algorithm-rate">\(\eta\) learning rate</span></p>
+        </figure>
+        <p>As seen in the pseudocode above, at each step of the loop, gradient descent updates the network’s weights \(\theta_k\) by moving in the direction opposite to the gradient of the training loss, \(\nabla L_{\mathcal{D}}(\theta_k)\). The learning rate \(\eta\) controls the step size:</p>
+        <div class="tutorial-equation">\[\theta_{k+1} = \theta_k - \eta\,\nabla L_{\mathcal{D}}(\theta_k)\]</div>
+        <div class="margin-annotated">
+        <p>You can think of the neural network’s objective function \(L_{\mathcal{D}}(\theta)\) as a landscape. The negative gradient points in the direction of steepest descent. Gradient descent takes a small step in that direction, recalculates the gradient at the new position, and repeats. This is very much like a ball rolling down a hill.</p>
+          </div>
+        <figure style="max-width: 648px; margin: 1.25em auto 1.5em;">
+          <img src="https://jamesmldoesml.github.io/blogs/learning-dynamics/images/learning-dynamics.png" alt="Waddington’s epigenetic landscape, showing a ball above a branching landscape of ridges and valleys" width="1600" height="1200" style="display: block; width: 100%; height: auto;" loading="lazy">
+          <figcaption class="jigsaw-source">C. H. Waddington’s epigenetic landscape, from <em>The Strategy of the Genes</em> (Allen &amp; Unwin, 1957). Image source: <a href="https://libraryblogs.is.ed.ac.uk/towardsdolly/2012/08/10/waddingtons-epigenetic-landscape/">University of Edinburgh Library, Towards Dolly</a>. Originally an illustration of cell development, used here as a visual analogy.</figcaption>
+        </figure>
+        <p>To take the analogy further, let us interpret each update as a step forward in time, with each step lasting \(\eta\). Defining \(t = k\eta\) and taking the limit as \(\eta \to 0\), the discrete updates approach a continuous trajectory governed by the differential equation below. This equation even resembles the equation of motion describing a ball descending into a valley under strong friction.</p>
+        <figure class="dynamics-analogy" aria-label="Matching terms in gradient flow and downhill motion">
+          <div class="dynamics-equations">
+            <div>
+              <p class="dynamics-equation-label">Gradient descent <span>(continuous-time limit)</span></p>
+              \[\frac{d\class{analogy-state}{\theta}}{d\class{analogy-time}{t}}
+              =-\nabla\class{analogy-landscape}{L_{\mathcal{D}}}(\class{analogy-state}{\theta})\]
+            </div>
+            <div>
+              <p class="dynamics-equation-label">Ball moving downhill <span>(strong friction)</span></p>
+              \[\frac{d\class{analogy-state}{\mathbf{r}}}{d\class{analogy-time}{t}}
+              =-\nabla\class{analogy-landscape}{V}(\class{analogy-state}{\mathbf{r}})\]
+            </div>
+          </div>
+          <figcaption class="dynamics-color-key">
+            <span class="analogy-state">\(\theta\) weights ↔ \(\mathbf{r}\) position</span>
+            <span class="analogy-landscape">\(L_{\mathcal{D}}\) training loss ↔ \(V\) potential energy</span>
+            <span class="analogy-time">\(t\) training time ↔ \(t\) physical time</span>
+          </figcaption>
+          <details class="dynamics-derivation">
+            <summary>Show derivation: from Newton’s law to an equation of motion</summary>
+            <div class="dynamics-derivation-body">
+            <p><strong>1. Include the driving force and friction.</strong> Let \(\tau\) denote physical time. A ball of mass \(m\), moving in a potential \(V\) with a constant friction coefficient \(\gamma&gt;0\), obeys</p>
+            <div class="tutorial-equation">\[
+              \underbrace{m\frac{d^2\mathbf{r}}{d\tau^2}}_{\text{mass × acceleration}}
+              =\underbrace{-\nabla V(\mathbf{r})}_{\text{driving force}}
+              \underbrace{-\gamma\frac{d\mathbf{r}}{d\tau}}_{\text{friction}}.
+            \]</div>
+            <p><strong>2. Neglect inertia when friction dominates.</strong> After the initial velocity has relaxed, assume the acceleration term is small compared with friction. The forces then approximately balance:</p>
+            <div class="tutorial-equation">\[
+              0\approx-\nabla V(\mathbf{r})-\gamma\frac{d\mathbf{r}}{d\tau}
+              \quad\Longrightarrow\quad
+              \frac{d\mathbf{r}}{d\tau}\approx-\frac{1}{\gamma}\nabla V(\mathbf{r}).
+            \]</div>
+            <p><strong>3. Rescale time.</strong> Define \(t=\tau/\gamma\). By the chain rule,</p>
+            <div class="tutorial-equation">\[
+              \frac{d\mathbf{r}}{dt}
+              =\frac{d\mathbf{r}}{d\tau}\frac{d\tau}{dt}
+              =\gamma\frac{d\mathbf{r}}{d\tau}
+              =-\nabla V(\mathbf{r}),
+            \]</div>
+            <p>where the last equality uses the idealised model with inertia neglected.</p>
+            </div>
+          </details>
+        </figure>
+        <p>This continuous-time description of gradient descent is called <strong>gradient flow</strong>. Throughout this introductory taster, gradient flow will serve as our “Mickey Mouse” model of the training algorithm.</p>
+
+    </section>
+    <section class="row" aria-labelledby="solve-this-equation">
+      <h2 id="solve-this-equation" data-english="2. Even yo mama can solve this neural network equation" data-singlish="2. This equation your ah ma also can solve leh. You can or not?">2. Even yo mama can solve this neural network equation</h2>
+      <p>Gradient flow alone does not make a neural network’s training dynamics easy to understand with pen and paper, so we will simplify the network too. Throughout these notes, we will consider a network with just two layers, one hidden unit, and no nonlinear activation:</p>
+      <figure class="linear-network" aria-label="A two-layer linear neural network and its equation">
+        <svg class="linear-network-diagram" viewBox="0 0 420 160" role="img" aria-labelledby="linear-network-title linear-network-description">
+          <title id="linear-network-title">Two layers, one hidden unit</title>
+          <desc id="linear-network-description">The input x is multiplied by weight b to produce the hidden value bx, then by weight a to produce the output abx. There are no nonlinear activations.</desc>
+          <defs>
+            <marker id="network-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" class="network-fill-b"/></marker>
+            <marker id="network-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" class="network-fill-a"/></marker>
+          </defs>
+          <path d="M 80 80 H 176" class="network-edge network-edge-b" marker-end="url(#network-arrow-b)"/>
+          <path d="M 240 80 H 336" class="network-edge network-edge-a" marker-end="url(#network-arrow-a)"/>
+          <text x="130" y="58" class="network-weight network-fill-b">b</text>
+          <text x="290" y="58" class="network-weight network-fill-a">a</text>
+          <circle cx="50" cy="80" r="30" class="network-node"/>
+          <circle cx="210" cy="80" r="30" class="network-node"/>
+          <circle cx="370" cy="80" r="30" class="network-node"/>
+          <text x="50" y="87" class="network-value">x</text>
+          <text x="210" y="87" class="network-value">bx</text>
+          <text x="370" y="87" class="network-value">abx</text>
+          <text x="50" y="137" class="network-node-label">Input</text>
+          <text x="210" y="137" class="network-node-label">Hidden unit</text>
+          <text x="370" y="137" class="network-node-label">Output</text>
+        </svg>
+        <div class="linear-network-equation">
+          \[f(x)=\class{network-a}{a}\,\class{network-b}{b}\,x\]
+        </div>
+        <figcaption>Multiply by <span class="network-b">\(b\)</span>, then by <span class="network-a">\(a\)</span>. No nonlinear activation.</figcaption>
+      </figure>
+      <p>The two scalar weights, \(a\) and \(b\), are all we train. Our goal is to learn the identity function \(y=x\), using fixed training inputs \(x_1,\ldots,x_n\), with at least one nonzero input.</p>
+      <p>These give us the training dataset \(\mathcal{D}=\{(x_i,y_i)\}_{i=1}^{n}\), with \(y_i=x_i\). For our learning problem, we define the objective function as the average squared prediction error, with a factor of \(\tfrac12\) to simplify its derivatives:</p>
+      <div class="tutorial-equation">\[
+        L_{\mathcal{D}}(\theta)
+        =\frac{1}{2n}\sum_{i=1}^{n}\bigl(f_{\theta}(x_i)-y_i\bigr)^2,
+        \qquad\theta=(a,b).
+      \]</div>
+      <p>Here, \(n\) is the number of training examples, and \(f_{\theta}(x)=abx\) is the network’s prediction. The subscript \(\mathcal{D}\) reminds us which dataset we are fitting. Substituting our network and targets gives</p>
+      <div class="tutorial-equation">\[
+        L_{\mathcal{D}}(a,b)
+        =\frac{1}{2n}\sum_{i=1}^{n}(abx_i-x_i)^2
+        =\frac12(ab-1)^2\underbrace{\left(\frac1n\sum_{i=1}^{n}x_i^2\right)}_{\text{constant during training}}.
+      \]</div>
+      <div class="margin-annotated">
+      <p>Without loss of generality, we shall assume \(\frac1n\sum_{i=1}^{n}x_i^2=1\). This factor is a positive constant during training, so absorbing it into the time scale (or the learning rate for discrete updates) changes neither the solutions nor the training trajectory after that rescaling. We therefore use \(L_{\mathcal{D}}(a,b)=\tfrac12(ab-1)^2\) below.</p>
+        <aside class="margin-note"><p><strong>“Without loss of generality” (WLOG)</strong> is a common mathematical phrase meaning “we can choose a simpler case without excluding the others”. It saves us from repeating the same argument for cases that differ only by a change of units or another reversible transformation. Here, the positive input factor can be absorbed into time or the learning rate, so setting it to one keeps the essential problem unchanged.</p></aside>
+      </div>
+      <p>Applying gradient descent to this loss gives the simultaneous updates</p>
+      <div class="tutorial-equation">\[\begin{aligned}a_{k+1} &amp;= a_k - \eta\,b_k(a_kb_k-1),\\ b_{k+1} &amp;= b_k - \eta\,a_k(a_kb_k-1).\end{aligned}\]</div>
+      <p>This problem is simple enough to solve without gradient descent. Since a square is non-negative, the smallest possible loss is zero, attained whenever \(ab=1\). Every pair of weights \((a,b)\) satisfying this equation is therefore a global minimiser of \(L_{\mathcal{D}}\).</p>
+      <p>Despite its simplicity, this model illustrates several results from the neural-network literature and helps us reason through some of the more surprising aspects of how neural networks learn.</p>
+      <div class="margin-annotated">
+        <p>For example, the objective \(L_{\mathcal{D}}\) gives us no reason to prefer \((1,1)\) over \((2,\tfrac12)\), or any other solution on the hyperbola \(ab=1\). When training reaches a zero-loss solution, what determines which one it finds? The preference among equally good solutions induced by the initialisation and the training algorithm (gradient flow in this case) is known as the <strong>implicit bias</strong> of training.</p>
+        <aside class="margin-note"><p>The curve \(ab=1\) forms the network’s <strong>solution manifold</strong>: a continuous set of equally good solutions.</p></aside>
+      </div>
+      <p>To understand this phenomenon of implicit bias, we begin with the following observation.</p>
+      <section aria-labelledby="rescaling-symmetry">
+        <h3 id="rescaling-symmetry">2.1. Key Observation: The network has rescaling symmetry</h3>
+        <p>Consider multiplying one weight by \(\lambda\) and dividing the other by \(\lambda\):</p>
+        <div class="symmetry-with-notes">
+          <div class="symmetry-content">
+          <div class="tutorial-equation">\[(a,b)\longmapsto\left(\lambda a,\frac{b}{\lambda}\right),\qquad \lambda&gt;0.\]</div>
+          <p>The product \(ab\) does not change, so neither does the network’s output or its loss. In other words, we can increase the magnitude of one layer’s weight and compensate by decreasing the other’s, without changing the function the network computes. This simple symmetry has far-reaching consequences.</p>
+        <p>In particular, it implies a conservation law. <strong>The difference between the squared weights is conserved</strong>:</p>
+        <div class="tutorial-equation">\[a(t)^2-b(t)^2=a(0)^2-b(0)^2.\]</div>
+        <p>The weights can change, but this measure of their imbalance stays fixed at its initial value.</p>
+          </div>
+          <div class="symmetry-margin-notes">
+            <aside class="margin-note"><p><strong>Beyond linear networks.</strong> ReLU has this positive-scaling property (with a kink at zero). Standard SwiGLU and GeGLU blocks also admit it: rescale the linear branch and inversely rescale the output weights, keeping the gate fixed. SiLU and GELU themselves are not homogeneous. Such gated blocks appear in LLM feed-forward networks: GeGLU in <a href="https://github.com/google/gemma_pytorch/blob/main/gemma/model.py">Gemma</a>, and a modified SwiGLU in <a href="https://github.com/openai/gpt-oss/blob/main/gpt_oss/torch/model.py">GPT-OSS</a>.<sup><a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#fn-activation-clamping" id="fnref-activation-clamping" role="doc-noteref" aria-label="Footnote 1: activation clamping">1</a></sup></p></aside>
+          </div>
+        </div>
+<details class="tutorial-solution narrative-calculation">
+<summary>Show why rescaling symmetry gives a conserved quantity</summary>
+<div class="solution-body">
+<p>Differentiating \(L_{\mathcal{D}}(\lambda a,b/\lambda)=L_{\mathcal{D}}(a,b)\) with respect to \(\lambda\) and evaluating at \(\lambda=1\) gives:</p>
+        <div class="margin-annotated partial-differentiation-note">
+          <div class="tutorial-equation">\[\left.\frac{d}{d\lambda}L_{\mathcal{D}}\!\left(\lambda a,\frac{b}{\lambda}\right)\right|_{\lambda=1}=a\frac{\partial L_{\mathcal{D}}}{\partial a}-b\frac{\partial L_{\mathcal{D}}}{\partial b}=0.\]</div>
+          <aside class="margin-note partial-differentiation-aside"><p><strong>Partial differentiation.</strong> When a function depends on several variables, differentiate with respect to one while holding the others fixed. Here, \(\partial L_{\mathcal{D}}/\partial a\) tells us how the loss changes as \(a\) varies, treating \(b\) as a constant.</p></aside>
+        </div>
+        <blockquote class="tutorial-note">
+          <p><strong>A connection to Noether’s theorem.</strong> Physicists often differentiate a continuous symmetry at the identity to expose its infinitesimal constraint—the starting move in many symmetry arguments, including the famous Noether’s theorem.</p>
+        </blockquote>
+        <p>Under gradient flow, \(\dot a=-\partial L_{\mathcal{D}}/\partial a\) and \(\dot b=-\partial L_{\mathcal{D}}/\partial b\), so we get</p>
+        <div class="tutorial-equation">\[\frac{d}{dt}(a^2-b^2)=2a\dot a-2b\dot b=-2\left(a\frac{\partial L_{\mathcal{D}}}{\partial a}-b\frac{\partial L_{\mathcal{D}}}{\partial b}\right)=0.\]</div>
+</div>
+<blockquote class="tutorial-note">
+  <p><strong>Going deeper.</strong> The same argument applies to networks with nonlinear activations, provided the network retains this rescaling symmetry and the loss is differentiable with respect to the parameters. Under ordinary gradient flow without regularisation, differentiating the symmetry gives a conserved difference between the squared norms of the two groups of parameters being rescaled. Nonlinearity itself is no obstacle: the key ingredients are symmetry and differentiability. <a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#ref-kunin-2021">Kunin et al. (2021)</a> study these connections between symmetry and conservation laws, and how practical training choices can break them.</p>
+</blockquote>
+</details>
+
+        <p>The conservation law constrains the possible training trajectories. Starting from weights \((a_0,b_0)\), gradient flow stays on the curve</p>
+        <div class="tutorial-equation">\[a^2-b^2=a_0^2-b_0^2=c.\]</div>
+        <p>The only stationary points of \(L_{\mathcal{D}}\) lie on the zero-loss curve \(ab=1\) or at the origin. Combining this fact with the conservation law lets us determine the long-term outcome for each initialisation. The calculations below consider the cases \(c\ne0\) and \(c=0\).</p>
+<details class="tutorial-solution narrative-calculation">
+<summary>Show the stationary points and training outcomes for both cases</summary>
+<div class="solution-body">
+<p>If training starts with \(c=a_0^2-b_0^2\), its trajectory stays on the curve \(a^2-b^2=c\). Gradient flow is stationary wherever the gradient is zero; training generally approaches such a point as \(t\to\infty\). Any stationary endpoint must therefore satisfy</p>
+        <div class="tutorial-equation">\[\begin{aligned}\frac{\partial L_{\mathcal{D}}}{\partial a}&amp;=b(ab-1)=0,\\ \frac{\partial L_{\mathcal{D}}}{\partial b}&amp;=a(ab-1)=0.\end{aligned}\]</div>
+        <p>There are two possibilities. If \(ab-1=0\), both equations hold and the loss is zero. If \(ab-1\ne0\), the first equation forces \(b=0\) and the second forces \(a=0\). Thus the stationary points are</p>
+        <div class="tutorial-equation">\[ab=1\quad\text{with }L_{\mathcal{D}}=0,\qquad\text{or}\qquad (a,b)=(0,0)\quad\text{with }L_{\mathcal{D}}=\tfrac12.\]</div>
+        <p><strong>Case 1: \(c\ne0\).</strong> Conservation excludes the origin, since it has \(a^2-b^2=0\). Training reaches a zero-loss endpoint satisfying \(a_\infty b_\infty=1\) and \(a_\infty^2-b_\infty^2=c\). These determine its squared weights:</p>
+        <div class="tutorial-equation">\[a_\infty^2=\frac{c+\sqrt{c^2+4}}{2},\qquad b_\infty^2=\frac{-c+\sqrt{c^2+4}}{2}.\]</div>
+<p><strong>Calculating the zero-loss endpoint.</strong></p>
+            <p>At zero loss, \(ab=1\), so \(a^2b^2=1\). Write \(u=a^2\); conservation gives \(b^2=u-c\). Substituting,</p>
+            <div class="tutorial-equation">\[u(u-c)=1\quad\Longrightarrow\quad u^2-cu-1=0.\]</div>
+            <p>The quadratic formula gives \(u=(c\pm\sqrt{c^2+4})/2\). Since \(\sqrt{c^2+4}&gt;|c|\), only the positive root can equal a squared weight. Thus</p>
+            <div class="tutorial-equation">\[a_\infty^2=\frac{c+\sqrt{c^2+4}}{2},\qquad b_\infty^2=a_\infty^2-c=\frac{-c+\sqrt{c^2+4}}{2}.\]</div>
+            <p>To check that training reaches this endpoint, use \(p=ab\):</p>
+            <div class="tutorial-equation">\[\dot p=(a^2+b^2)(1-p)=\sqrt{c^2+4p^2}\,(1-p).\]</div>
+            <p>For \(c\ne0\), the square-root factor is strictly positive. Thus \(p\) increases when \(p&lt;1\) and decreases when \(p&gt;1\), converging to \(p=1\).</p>
+
+        <p>If \(a_0&gt;0\) and \(b_0&gt;0\), both final weights take the positive square root:</p>
+        <div class="tutorial-equation">\[a_\infty=\sqrt{\frac{c+\sqrt{c^2+4}}{2}},\qquad b_\infty=\sqrt{\frac{-c+\sqrt{c^2+4}}{2}}.\]</div>
+
+<p><strong>Case 2: \(c=0\).</strong> Here the conserved set splits into two lines:</p>
+        <div class="tutorial-equation">\[a^2-b^2=(a-b)(a+b)=0\quad\Longrightarrow\quad a=b\ \text{or}\ a=-b.\]</div>
+        <p>Gradient flow preserves each line. On \(a=b=s\), the dynamics reduce to</p>
+        <div class="tutorial-equation">\[\dot s=s(1-s^2).\]</div>
+        <p>Every nonzero start approaches \(s=1\) or \(s=-1\), according to its sign, and reaches zero loss. On \(a=-b=s\), however,</p>
+        <div class="tutorial-equation">\[\dot s=-s(1+s^2).\]</div>
+        <p>Since \(1+s^2&gt;0\), this always pushes \(s\) towards zero. Both weights approach the origin, where the loss is \(\tfrac12\). Starting at the origin itself leaves the network there.</p>
+</div>
+</details>
+        <p>Putting everything together, we can draw the diagram below. This is called a <strong>phase portrait</strong>: it shows the training trajectories and their long-term outcomes for our simple learning problem. The picture thus makes the implicit bias visible.</p>
+      </section>
+      <div class="margin-annotated phase-portrait-annotated">
+      <figure class="learning-outcomes-figure">
+        <img src="https://jamesmldoesml.github.io/blogs/learning-dynamics/images/learning-dynamics-phase-portrait.png" alt="Phase portrait of gradient flow for y = abx: trajectories above a = -b reach positive solutions on ab = 1; those below reach negative solutions; trajectories on a = -b flow into the saddle at the origin." width="1640" height="1720" loading="lazy">
+      </figure>
+      <aside class="margin-note"><p>This phase portrait was originally derived and shown in Figure 2 of <a href="https://arxiv.org/pdf/1312.6120" title="Exact solutions to the nonlinear dynamics of learning in deep linear neural networks">Saxe, McClelland &amp; Ganguli (2014)</a>.</p></aside>
+      </div>
+      <p>Each point in the diagram represents a pair of weights \((a,b)\). By choosing an initialisation and following the arrows, we can see how the gradient flow moves the weights, with each trajectory constrained by \(a^2-b^2=c\). The black curves mark \(ab=1\), where the loss is zero and training is stationary.</p>
+      <p>The colours show which branch training reaches. Initialisations in the blue region, where \(a_0+b_0&gt;0\), converge to positive weights; those in the orange region, where \(a_0+b_0&lt;0\), converge to negative weights. Both branches compute the same function, \(f(x)=x\). The red line \(a=-b\) separates these regions: its arrows lead towards the origin, where learning fails. A start arbitrarily close to this line, but not exactly on it, eventually reaches a zero-loss solution.</p>
+     </section>
+    <section class="row" aria-labelledby="all-models-are-wrong">
+      <h2 id="all-models-are-wrong">3. All models are wrong, but we can make them less wrong</h2>
+      <section aria-labelledby="finite-step-sizes">
+        <h3 id="finite-step-sizes">3.1. How about finite step sizes?</h3>
+        <p>With finite step sizes, the conservation law is broken. Writing the residual as \(r_t=a_tb_t-1\), the same calculation as above gives</p>
+        <div class="tutorial-equation">\[a_{t+1}^2-b_{t+1}^2=\left(1-\eta^2r_t^2\right)(a_t^2-b_t^2).\]</div>
+        <p>To make matters worse, let’s consider the case where the step size is too large.</p>
+        <p>Choose \(\eta=1\) and \(a_0=b_0=2\). Then use pen and paper to compute the first few iterations:</p>
+        <div class="tutorial-equation">\[
+          \qquad 2\longmapsto-4\longmapsto56\longmapsto-175504\longmapsto\cdots.
+        \]</div>
+        <p>We see here that the iterates diverge.</p>
+        <p>Thankfully, for any fixed initialisation, a sufficiently small positive step size ensures that the weights converge. Unless \(a_0=-b_0\), we can even show that they converge to a global minimum. We can also derive rates describing how quickly they approach it. With finite steps, the imbalance is no longer necessarily conserved. However, for a sufficiently small step size, we can replace the conservation equality with an inequality: the magnitude of the imbalance either remains unchanged or decreases.</p>
+        <div class="margin-annotated">
+          <p>These results are striking because the objective is non-convex, yet the algorithm uses a constant learning rate. Many introductory convergence proofs assume convexity, and some also require diminishing step sizes, leaving the setting discussed here outside their scope. Non-convexity makes global guarantees harder to establish, but this example shows that they can still be within reach. A fuller discussion of non-convex optimisation deserves a post of its own.</p>
+          <aside class="margin-note"><p><strong>Convexity.</strong> Think of an upward-opening quadratic such as \(x^2\). Convex functions share its useful property that every local minimum is global, but need not be quadratic. A more useful property of convex functions is that the line segment joining any two points on the graph lies on or above the graph. We shall see more of this in other posts.</p></aside>
+        </div>
+  <details class="tutorial-solution narrative-calculation">
+          <summary>Show the proof of convergence (warning: advanced)</summary>
+          <div class="solution-body">
+            <p><strong>1. Take small enough steps.</strong> Choose</p>
+            <div class="tutorial-equation">\[0&lt;\eta&lt;\frac{1}{4(a_0^2+b_0^2+2)}.\]</div>
+            <p>This keeps the weights bounded and ensures that the residual \(r_t=a_tb_t-1\) never changes sign, with \(|\eta r_t|&lt;\tfrac14\). The algebra establishing these bounds is tucked away below.</p>
+            <p><strong>2. Look at the sum and difference.</strong> Adding and subtracting the two weight updates gives</p>
+            <div class="tutorial-equation">\[
+              \begin{aligned}
+                a_{t+1}+b_{t+1}&amp;=(1-\eta r_t)(a_t+b_t),\\
+                a_{t+1}-b_{t+1}&amp;=(1+\eta r_t)(a_t-b_t).
+              \end{aligned}
+            \]</div>
+            <div class="margin-annotated sequence-convergence-note">
+            <p>Both multiplying factors are positive. Since \(r_t\) never changes sign, one of the two magnitudes grows while the other shrinks (unless already constant). Neither sum nor difference changes sign, and both stay bounded because the weights do. They therefore have limits by the monotone convergence theorem for sequences.</p>
+              <aside class="margin-note"><p><strong>Monotone convergence theorem.</strong> A sequence that only increases and is bounded above must approach a finite limit. Likewise, a decreasing sequence bounded below must converge. It need not reach its limit in a finite number of steps.</p></aside>
+            </div>
+            <p>Each weight is half the sum or difference of these two convergent sequences, so the weights themselves converge. Call their limits \(A\) and \(B\).</p>
+            <p><strong>3. Find where they can end.</strong> Taking limits in the updates gives</p>
+            <div class="tutorial-equation">\[
+              A=A-\eta B(AB-1),\qquad B=B-\eta A(AB-1).
+            \]</div>
+            <p>Thus either \(AB=1\), giving zero loss, or \(A=B=0\). If \(a_0+b_0\ne0\), the origin is ruled out: when \(r_0&lt;0\), the magnitude of the sum never decreases; when \(r_0&gt;0\), the product stays at least one. If \(r_0=0\), we already have zero loss.</p>
+            <p>So training converges to a zero-loss solution unless \(a_0=-b_0\). On that exceptional line, the weights remain opposite, making \(AB=1\) impossible, so they converge to the origin instead.</p>
+          </div>
+        </details>
+         </section>
+    </section>
+    <section class="row" aria-labelledby="please-do-your-homework">
+      <h2 id="please-do-your-homework" data-english="4. Conclusion and also please do your homework" data-singlish="4. Oi remember do homework">4. Conclusion and also please do your homework</h2>
+      <p>In conclusion, studying the training dynamics of our simple toy model has taught us how to identify conservation laws, understand when they break, and uncover the implicit bias of training. These are small, tractable versions of phenomena that also arise in much larger neural networks. Understanding how such behaviour emerges from the interaction between data, model structure, and the optimisation algorithm is what training dynamics is about. I hope this example has sparked your imagination about what a simple model can reveal and given you a feel for how researchers study training dynamics.</p>
+      <aside class="tutorial-release-notice" id="tutorial-release-note" aria-label="A note on the tutorial">
+        <p><strong>A note on the tutorial.</strong> For the benefit of Odysea students, I will release the tutorial publicly only after the programme ends. Some of the material may help students develop ideas for their research projects, so I would like them to have the opportunity to explore it first.</p>
+      </aside>
+      <p>Reading can take us only so far, though. The <a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#tutorial-release-note">Tutorial</a> invites you to test the ideas by extending the model: add a ReLU nonlinearity, introduce weight decay, add more layers, and explore how label noise interacts with weight decay. Working through these exercises lets you see which conclusions survive, which depend on our assumptions, and what new behaviour emerges, much as a researcher would.</p>
+      <p>If you are still not convinced, consider this. With weight decay, our toy model exhibits a <strong>phase transition</strong>, as seen in the diagram below.</p>
+      <div class="margin-annotated">
+        <figure style="margin: 0;">
+          <img src="https://jamesmldoesml.github.io/blogs/learning-dynamics/additional-resources/figures/step-size-phase-diagram.png" alt="Phase diagram for learning y = x with f(x) = abx. Analytic stability boundaries separate stable learned solutions from the stable zero solution at weight decay gamma = one half. Oscillations and divergence beyond the stability boundaries are observed numerically. The critical line belongs to the zero-output phase." width="1800" height="1206" style="display: block; width: 100%; height: auto;" loading="lazy">
+        </figure>
+        <aside class="margin-note"><p><strong>Critical slowing down.</strong> As \(\gamma\to\tfrac12\), the gradient-flow relaxation timescale diverges. At the critical point, convergence is algebraic rather than exponential. Finite-duration simulations therefore cannot resolve the boundary arbitrarily closely; the sharp boundary here uses the analytic prediction.</p></aside>
+      </div>
+      <p>As the decay strength crosses a critical value, the learned output shrinks to zero and the network stops fitting \(y=x\). The decay strength plays a role rather like temperature in a material: changing one control parameter can change the system’s qualitative behaviour. At greater depth, the transition becomes even more striking. The tutorial leads you through both results. This is a glimpse of how much structure this small model contains. I hope you will find it a useful starting point for your own exploration of training dynamics. Till next time<span class="terminal-cursor" aria-hidden="true"></span></p>
+    </section>
+    <section class="row" aria-labelledby="follow-up-reading">
+      <h2 id="follow-up-reading">Follow-up reading</h2>
+      <p>How does training unfold when we move from two scalar weights to a toy attention mechanism? My friend Fan Pu explores this question in his <a href="https://fanpu.io/blog/2026/toy-attention-learning-dynamics/">sister post on the learning dynamics of toy attention models</a>.</p>
+    </section>
+    <section class="row" aria-labelledby="footnotes-heading" role="doc-endnotes">
+      <h2 id="footnotes-heading">Footnotes</h2>
+      <p id="fn-activation-clamping"><sup>1</sup> GPT-OSS and <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/5254448103b6254fc646dacbca1cbbf20e9216c1/inference/model.py">DeepSeek-V4.1</a> clamp branch values, possibly for numerical stability. Fixed clipping thresholds on the rescaled branch break the exact symmetry; GPT-OSS also adds an offset. <a href="https://jamesmldoesml.github.io/blogs/learning-dynamics/#fnref-activation-clamping" role="doc-backlink" aria-label="Back to activation clamping footnote marker">↩</a></p>
+    </section>
+    <section class="row" aria-labelledby="notes-references">
+      <h2 id="notes-references">References</h2>
+      <p id="ref-biderman-2026" style="padding-left: 1.5em; text-indent: -1.5em;">Biderman, S., Khan, M. A., Mireshghallah, N., Arnett, C., Barez, F., &amp; Saphra, N. (2026). Position: Don’t just “fix it in post”: A science of AI must study training dynamics. In <em>Proceedings of the 43rd International Conference on Machine Learning</em> (Vol. 306, pp. 169526–169542). Proceedings of Machine Learning Research. <a href="https://proceedings.mlr.press/v306/biderman26a.html">https://proceedings.mlr.press/v306/biderman26a.html</a></p>
+      <p id="ref-blanc-2020" style="padding-left: 1.5em; text-indent: -1.5em;">Blanc, G., Gupta, N., Valiant, G., &amp; Valiant, P. (2020). Implicit regularization for deep neural networks driven by an Ornstein-Uhlenbeck like process. In <em>Proceedings of the Thirty Third Conference on Learning Theory</em> (Vol. 125, pp. 483–513). Proceedings of Machine Learning Research. <a href="https://proceedings.mlr.press/v125/blanc20a.html">https://proceedings.mlr.press/v125/blanc20a.html</a></p>
+      <p id="ref-cohen-2021" style="padding-left: 1.5em; text-indent: -1.5em;">Cohen, J. M., Kaur, S., Li, Y., Kolter, J. Z., &amp; Talwalkar, A. (2021). Gradient descent on neural networks typically occurs at the edge of stability. In <em>International Conference on Learning Representations</em>. <a href="https://openreview.net/forum?id=jh-rTtvkGeM">https://openreview.net/forum?id=jh-rTtvkGeM</a></p>
+      <p id="ref-damian-2021" style="padding-left: 1.5em; text-indent: -1.5em;">Damian, A., Ma, T., &amp; Lee, J. D. (2021). Label noise SGD provably prefers flat global minimizers. In <em>Advances in Neural Information Processing Systems, 34</em>. <a href="https://papers.neurips.cc/paper_files/paper/2021/hash/e6af401c28c1790eaef7d55c92ab6ab6-Abstract.html">Conference paper</a>.</p>
+      <p id="ref-kunin-2021" style="padding-left: 1.5em; text-indent: -1.5em;">Kunin, D., Sagastuy-Brena, J., Ganguli, S., Yamins, D. L. K., &amp; Tanaka, H. (2021). Neural mechanics: Symmetry and broken conservation laws in deep learning dynamics. In <em>International Conference on Learning Representations</em>. <a href="https://openreview.net/forum?id=q8qLAbQBupm">https://openreview.net/forum?id=q8qLAbQBupm</a></p>
+      <p id="ref-ren-sutherland-2025" style="padding-left: 1.5em; text-indent: -1.5em;">Ren, Y., &amp; Sutherland, D. J. (2025). Learning dynamics of LLM finetuning. In <em>International Conference on Learning Representations</em>. <a href="https://proceedings.iclr.cc/paper_files/paper/2025/hash/afe1aa79e5eea7955f553c61a307273e-Abstract-Conference.html">Conference paper</a>.</p>
+      <p id="ref-saxe-2014" style="padding-left: 1.5em; text-indent: -1.5em;">Saxe, A. M., McClelland, J. L., &amp; Ganguli, S. (2014). <em>Exact solutions to the nonlinear dynamics of learning in deep linear neural networks</em> (arXiv:1312.6120). arXiv. <a href="https://arxiv.org/pdf/1312.6120">Paper (PDF)</a>.</p>
+      <p id="ref-simon-2026" style="padding-left: 1.5em; text-indent: -1.5em;">Simon, J., Kunin, D., Atanasov, A., Boix-Adserà, E., Bordelon, B., Cohen, J., Ghosh, N., Guth, F., Jacot, A., Kamb, M., Karkada, D., Michaud, E. J., Ottlik, B., &amp; Turnbull, J. (2026). <em>There will be a scientific theory of deep learning</em> (arXiv:2604.21691). arXiv. <a href="https://arxiv.org/abs/2604.21691">https://arxiv.org/abs/2604.21691</a></p>
+    </section>
+    </div>
+    <section class="row cite-this-primer" aria-labelledby="cite-this-primer">
+      <h2 id="cite-this-primer">Cite this taster</h2>
+      <p>If this taster is useful in your work, you can cite it with this BibTeX entry.</p>
+      <div class="citation-header"><span>BibTeX</span><button type="button" id="copy-primer-citation" aria-label="Copy BibTeX citation">Copy</button></div>
+      <pre id="primer-bibtex"><code>@misc{ang2026learningdynamics,
+  author = {Ang, James Ming Liang},
+  title = {Training Dynamics},
+  year = {2026},
+  month = oct,
+  note = {<span data-series="science" data-field="citation_label">Science of Deep Learning: Taster Series</span>},
+  url = {https://jamesmldoesml.github.io/blogs/learning-dynamics/}
+}</code></pre>
+    </section>]]></content:encoded>
     </item>
     <item>
       <title>The 4th step</title>
@@ -19,6 +359,105 @@
       <guid isPermaLink="true">https://jamesmldoesml.github.io/blogs/the-fourth-step/</guid>
       <description>Reflections on AI, mathematical problem solving, and what becomes possible when we look beyond the proof.</description>
       <pubDate>Mon, 12 Oct 2026 00:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<div class="row article-body">
+      <p>Last week, OpenAI released <a href="https://github.com/openai/math">722 mathematical manuscripts, organised into 372 families of results</a>, in a public GitHub repository. Many address longstanding open problems. The scale of the release was extraordinary. The possibility that many of these results may survive expert scrutiny brought back two memories.</p>
+
+      <p>The first was of training for the National Olympiad in Informatics in 2016. The second was of learning Pólya’s four steps for solving a problem.</p>
+
+      <p>I was never particularly good at Olympiads. Partly, this was because I had taught myself much of the material and had little access to proper training. But perhaps I simply was not gifted enough. I did, however, have a knack for making bold predictions.</p>
+
+      <p>In 2016, during my final year of high school, I confidently declared that AI would one day solve competitive programming problems, and even Mathematics Olympiad questions. I hoped, of course, that I might help build such a system. My reasoning was simple: these problems contained recurring patterns. If those patterns could be recognised, recombined, and extended, then this kind of problem solving might be amenable to machine intelligence.</p>
+
+      <p>My friend, sitting beside me on the bus and enduring the ravings of a sore loser, must have thought I was completely delusional. He was not the first person to think so, and he would certainly not be the last.</p>
+
+      <p>It is now clear that I won the bet.</p>
+
+      <p>But at what cost?</p>
+
+      <p>A more hopeful line of thought emerged from my second memory: encountering George Pólya’s approach to problem solving for the first time as a high school student. It was a simple but useful framework, and one that my school’s mathematics department emphasised:</p>
+
+      <ol class="essay-list">
+        <li><em>Understand the problem.</em></li>
+        <li><em>Devise a plan.</em></li>
+        <li><em>Carry out the plan.</em></li>
+        <li><em>Look back.</em></li>
+      </ol>
+
+      <aside class="margin-note">
+        <b>More on Pólya.</b> Pólya’s approach was deliberately fluid rather than a rigid sequence of rules. In <a href="https://www.google.com/search?kgmid=%2Fm%2F012vy2tk&amp;q=Mathematics+and+Plausible+Reasoning"><em>Mathematics and Plausible Reasoning</em></a>, he treats heuristics, guesswork, analogy, and inductive reasoning as legitimate tools for discovering mathematical ideas before proof.
+      </aside>
+
+      <p>These steps seem almost too obvious to be useful. Yet their simplicity conceals something encouraging: solving problems is not merely an expression of intelligence. It is a skill that can be examined, practised, and improved. You, too, can become a better problem solver.</p>
+
+      <p>The fourth step is the one that interests me most. Pólya asks us to pause after finding a solution and reflect: What did we do? Why did it work? What failed along the way? Could the argument be improved? Where else might the same idea be useful?</p>
+
+      <p>This is the step I believe we too often neglect, both in mathematical education and in the way mathematical achievements are presented. We celebrate the final proof while concealing the reflections, failed approaches, conceptual revisions, and philosophical questions that made the proof meaningful. Yet “looking back” has often produced some of mathematics’ most important conceptual breakthroughs.</p>
+
+      <p>Consider the debate over the vibrating string in the eighteenth century.</p>
+
+      <p>In 1747, Jean le Rond d’Alembert formulated the wave equation for a vibrating string and found a general solution in terms of travelling waves. Leonhard Euler then broadened the class of curves that might count as valid solutions. Daniel Bernoulli then proposed something remarkable: the motion of a vibrating string could be expressed as a sum of simple harmonic oscillations, comprising a fundamental frequency together with its higher harmonics.</p>
+
+      <p>This provoked a serious controversy. Could an arbitrary shape really be represented by an infinite sum of sine waves? What kinds of objects should count as functions? In what sense did such an infinite series converge to the curve it supposedly represented?</p>
+
+      <p>Decades later, Joseph Fourier made an even bolder use of trigonometric series in his study of heat diffusion. The same objections returned. Mathematicians such as Lagrange were unconvinced that such series could represent arbitrary functions.</p>
+
+      <p>What began as disagreement over the solutions to a physical equation became a much deeper investigation. Mathematicians were forced to ask what a function really was, what it meant for a sequence or series to converge, and what precisely was meant by continuity and integration. Those questions helped drive the development of real analysis in the nineteenth century: Riemann’s work on integration, Weierstrass’s rigorous treatment of limits, and eventually parts of Cantor’s work on sets and infinity.</p>
+
+      <p>One equation had been solved. But the attempt to understand what its solutions <em>meant</em> opened an entire research programme that continues today.</p>
+
+      <p>Thinking about this made me hopeful. If AI relieves mathematicians of some of the burden of producing proofs, perhaps it will give more people time to perform Pólya’s fourth step. Perhaps more mathematicians will ask what these solutions mean, why certain approaches work, which hidden connections they reveal, and what new concepts are needed to understand them. Proofs generated at scale might not bring mathematical thought to an end. They might supply raw material for a new period of conceptual development.</p>
+
+      <p>Then I opened X.</p>
+
+      <p>The flood of commentary from people outside mathematics disheartened me again. What troubled me was not what it suggested about mathematics, but what it revealed about people’s misconceptions of the subject.</p>
+
+      <p>One common misconception is that mathematics consists entirely of proofs. Another is that failing to prove a conjecture means that the attempt was useless, or that the concepts developed along the way have no value.</p>
+
+      <p>Terence Tao addressed the first misconception years before the arrival of modern large language models in his essay, <a href="https://terrytao.wordpress.com/career-advice/theres-more-to-mathematics-than-rigour-and-proofs/"><em>There’s More to Mathematics Than Rigour and Proofs</em></a>. I will not repeat his argument here, except to recommend that everyone read it.</p>
+
+      <p>The second misconception is worth confronting through another story: the emergence of ideals in algebra.</p>
+
+      <p>An ideal in ring theory generalises certain familiar features of the integers. The modern theory of ideals grew partly out of nineteenth-century attempts to prove Fermat’s Last Theorem.</p>
+
+      <p>Some of those attempts tried to extend ordinary factorisation into unfamiliar number systems. But a major obstacle appeared: unique factorisation, which works so naturally for ordinary integers, can fail in rings of algebraic integers. Ernst Kummer developed his theory of “ideal numbers” to recover a suitable form of factorisation in important cases. Richard Dedekind later recast and generalised these ideas into the modern notion of an ideal.</p>
+
+      <p>Those attempts did not produce a complete proof of Fermat’s Last Theorem. That would come much later. But the concepts developed along the way became foundational to algebraic number theory and abstract algebra.</p>
+
+      <p>Sometimes the ideas discovered during an unsuccessful proof are more important than the proof itself. They are “the little acorns from which mighty oaks grow”.</p>
+
+      <aside class="margin-note">
+        <p class="note-quote">“The great scientists often make this error. They fail to continue to plant the little acorns from which the mighty oak trees grow. They try to get the big thing right off. ... So that is another reason why you find that when you get early recognition it seems to sterilize you. ”</p>
+        <cite>Richard Hamming, You and Your Research</cite>
+      </aside>
+
+      <p>This is why I am, despite everything, quite excited about AI in mathematics.</p>
+
+      <p>I am not a mathematician. I know enough mathematics to understand a fair amount of it, and I can make my way through an introductory graduate textbook, but I remain an amateur. That may be precisely why AI has been so valuable to me. Because of it, I am learning more mathematics and doing more mathematics than before. I am thinking more, not less.</p>
+
+      <p>It is helping me move towards what Tao calls the <em>post-rigorous</em> stage: the point at which formal knowledge and intuition begin to reinforce one another, allowing you to see not only whether an argument works but also why it matters. Along the way, I am learning another skill: how to use AI to refine my own abilities without surrendering them. That is itself a valuable skill, and one worth mastering.</p>
+
+      <p>Perhaps the greatest benefit, however, is that AI helps me with distillation.</p>
+
+      <p>A chemist uses a separating column and condenser to isolate the different compounds in a mixture. A scientist does something similar when studying a phenomenon. The scientist’s training and mind form a kind of intellectual distillation apparatus, separating the essential from the incidental and isolating the structures hidden within experience.</p>
+
+      <p>Mathematics is an important component of my own apparatus. It gives me a language for extracting structure from the world. Throughout history, new encounters between mathematics and external problems have generated new concepts. Gauss’s work in geodesy and cartography, for example, helped connect the measurement of curved surfaces with the development of differential geometry.</p>
+
+      <p>AI is accelerating this process for me. It allows me to move more quickly between a phenomenon, its possible mathematical descriptions, and the wider body of ideas to which it might belong.</p>
+
+      <p>Perhaps this will happen more broadly. AI may bring into mathematics a flood of questions, intuitions, and concepts arising from domains that mathematicians previously lacked the time or the inclination to explore. That influx of new concepts may ultimately be more exciting than the automated production of proofs.</p>
+
+      <p>These are only my first impressions. I am trying to capture my own <em>mindscape</em>: my thoughts and feelings during a fleeting moment in history. In much the same way, the Impressionists tried to capture a moment of natural light falling across a landscape. Their aim was not to reproduce every detail faithfully, but to preserve an experience through colour and brushwork before it disappeared.</p>
+
+      <p>There is something poetic about that comparison, if you will indulge me.</p>
+
+      <p>Impressionism arose partly in response to photography. At first, photography appeared to threaten the painter’s purpose: why paint a scene when a machine could reproduce it more accurately? Yet photography did not bring painting to an end. It freed painters from the obligation to reproduce reality faithfully. They could instead explore perception, movement, colour, atmosphere, abstraction, and the fleeting character of experience.</p>
+
+      <p>A technology that seemed to automate the artist’s work expanded the meaning of art.</p>
+
+      <p>I wonder what AI will free mathematicians from.</p>
+
+      <p>More importantly, I wonder what it will inspire them to see.</p>
+    </div>]]></content:encoded>
     </item>
     <item>
       <title>Towards a frontier-level scientific ecosystem in Singapore — Part I</title>
@@ -26,6 +465,80 @@
       <guid isPermaLink="true">https://jamesmldoesml.github.io/blogs/frontier-scientific-ecosystem-singapore/</guid>
       <description>Reflections on scientific values and the institutions Singapore needs to build a frontier-level research ecosystem.</description>
       <pubDate>Wed, 07 Oct 2026 00:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<div class="row article-body">
+      <p>I grew up in Singapore and stayed there for the first 25 years of my life. Yet for much of that time, I felt like a <em>sojourner in a foreign land</em>—never truly belonging. Like many people of my generation, I wanted to leave Singapore. I wanted to experience the United States or the United Kingdom and become part of the scientific world that I had previously encountered only through my laptop screen. Eventually, I did: I moved to London to begin my PhD at UCL. I would not say that the grass proved greener on the other side, but neither did I become disappointed with life abroad. Instead, I met many non-Singaporeans who remarked on how Singaporean I was in my accent, thinking and mannerisms—an observation I had rarely heard while living in Singapore. The irony was that, whenever I returned to Singapore for Chinese New Year, taxi drivers taking me home from the airport would ask where I was from instead of greeting me with the familiar, “How was your holiday, ah boy?”—perhaps assuming that I was American- or British-born Chinese. It made me wonder: what does it mean to be Singaporean? </p>
+
+      <p>At the same time, my then-girlfriend, an ardent patriot, reminded me of the many remarkable things about Singapore that we ought to celebrate. Gradually, I developed a genuine affection for my hometown and a stronger sense of my own Singaporean identity. That affection now makes me concerned about how Singapore fits into a rapidly changing world. I increasingly worry about the country’s future governance and about how jaded my generation has become. This essay on Singapore’s research ecosystem forms one small part of my broader reflections on the governance of Singapore, some of which I hope to explore in future essays.</p>
+
+      <h2 id="what-it-means-to-be-a-scientist">What it means to be a scientist</h2>
+
+      <p>Before asking how Singapore might build a frontier-level scientific ecosystem, we should ask a more basic question: what does it mean to be a scientist? At the heart of science lies a commitment to truth—not truth as a possession, but truth as something we are obliged to seek even when it is inconvenient, unfashionable, or at odds with our own expectations.</p>
+
+      <blockquote class="pull-quote"><p>“Science is rooted in the will to truth. With the will to truth it stands or falls. Lower the standard even slightly and science becomes diseased at the core.”</p><cite>Max Wertheimer, “On Truth,” <em>Social Research</em>, vol. 1, no. 2 (1934), pp. 135–146.</cite></blockquote>
+
+      <aside class="margin-note"><b>Max Wertheimer</b> was one of the three founders of Gestalt psychology. He and Albert Einstein shared a lifelong friendship. In <a href="https://en.wikipedia.org/wiki/Max_Wertheimer"><em>Productive Thinking</em></a> (1945), Wertheimer reconstructed the thought processes and intuitive leaps that led Einstein to the theory of relativity.</aside>
+
+      <p>This commitment demands rigour and correctness, the qualities one encounters most immediately in scientific training. Yet rigour alone is not enough. Because every scientist works at the edge of limited knowledge, good science also requires humility: the willingness to admit error, revise one’s beliefs, and take seriously what does not fit. It requires curiosity too—the impulse to look beyond what is already legible or useful, and to follow a question before its value can be proven. These virtues are less readily measured than technical competence and, in my view, too rarely cultivated in our culture. Yet they are precisely the qualities from which extraordinary work often grows.</p>
+
+      <p>Virtues do not develop in a vacuum. Scientists need time, material security, capable colleagues, intellectual freedom, and institutions that reward honest inquiry rather than mere performance. One might think of this as a hierarchy of scientific needs: before researchers can take genuine intellectual risks, they must first have the stability and trust that make such risks possible. The purpose of a scientific ecosystem is therefore not simply to distribute grants or assemble equipment. It is to create the conditions in which scientists can pursue truth with rigour, humility, and curiosity. Building those conditions is necessarily a national enterprise.</p>
+
+      <p>There is a temptation to define science by a fixed methodology and the scientist as someone who faithfully executes it. Questions that once belonged largely to philosophy have become practical again with the prospect of AI systems that can formulate hypotheses, run experiments, and interpret results. If science were reducible to an algorithm, then a sufficiently capable system might perform it simply by following the right procedure.</p>
+
+      <p>I am sceptical of so reductive a view of science. The history of science suggests that its greatest advances have rarely come from the mechanical application of a single method. Paul Feyerabend infamously captured this idea in the provocative phrase “anything goes.” This should not be taken to mean that every approach is equally capable of producing good science. Rather, it resembles Anton Ego’s reflection on Chef Gusteau’s motto at the end of <em>Ratatouille</em>: not everyone can become a great artist, but a great artist can come from anywhere. Likewise, not every approach will lead to great science, but great science may emerge from methods, people, and places we least expect. Science is therefore held together less by a fixed procedure than by a shared ethos: a disciplined desire to understand the world as it is. A scientific ecosystem should not organise itself around any single methodological model. Its deeper task is to sustain that ethos—and to form people and institutions capable of carrying it forward.</p>
+
+      <aside class="margin-note">Feyerabend’s provocative “anything goes” appeared in <em>Against Method</em> (1975), his contribution to a planned debate with Imre Lakatos titled <a href="https://press.uchicago.edu/ucp/books/book/chicago/F/bo3629717.html"><em>For and Against Method</em></a>. Lakatos was to defend a rationalist account of scientific method, while Feyerabend would attack it. Lakatos died before completing his reply, leaving Feyerabend’s contribution to appear alone.</aside>
+    </div>
+
+    <div class="row">
+      <h2 id="why-build-at-the-frontier">Why build at the frontier?</h2>
+      <p> Before I go any further, I should clarify what I mean by “frontier-level” scientific ecosystem. By that term, I do not simply mean an ecosystem that produces research that wins nobel prizes or becomes unicorn companies. I mean science produced by an ecosystem operating at the Pareto frontier of the research process. Every ecosystem works with some combination of talent, funding, infrastructure, time and institutional freedom. It operates at the frontier when, given those inputs, it could not produce more research that is original, important and reliable without sacrificing one of those qualities or expanding its resources. An ecosystem below the frontier, by contrast, could achieve better outcomes through stronger institutions, cognitive technologies or coordination.</p>
+
+      <p>A major reason for operating at the scientific frontier is that a nation’s scientific capabilities can confer profound strategic advantages. Over the past century, these advantages have often been most visible in war. Yet Taiwan’s semiconductor industry demonstrates that they can also become instruments of economic statecraft. Since at least the end of the First World War, policymakers and, one hopes, scientists have had little reason to believe that science stands apart from power. Modern science is an expensive enterprise that confers power. It therefore cannot escape the political and economic realities of the world in which it operates.</p>
+
+      <p>To understand what this means for Singapore, it is helpful to compare the conditions that enabled its success with those confronting it today. Singapore prospered within an open international order governed by widely accepted rules, sustained by American power and expanding global trade. Many of the assumptions underpinning that order now appear increasingly fragile.</p>
+
+      <p>Since at least 2025, the world has entered a period of profound transition. This may not be an orderly passage from a unipolar to a multipolar system. A more unsettling possibility is an interregnum in which the old hegemon is increasingly unwilling to lead, while no successor is able or willing to assume its responsibilities. The old rules are weakening before new ones have been written. In such a world, the language of spheres of influence, strategic autonomy and balances of power has returned to political calculation. Regionalism is strengthening, supply chains are increasingly viewed through the lens of security, and economic policy is becoming inseparable from national strategy. At the same time, the United States’ fiscal trajectory has raised serious questions about the durability of arrangements once treated as fixed. Governments have begun diversifying their reserves at the margins, even as the dollar remains dominant. The foundations on which Singapore once relied can no longer be taken for granted. We can no longer reason <em>ceteris paribus</em>, as though the background conditions of our prosperity will remain fixed while we optimise within them.</p>
+
+      <p>This changes how a national enterprise such as science must be understood. The profit-and-loss statement remains indispensable to any organisation, but it cannot be the first principle of statecraft. Capabilities that appear inefficient in ordinary times—redundant supply chains, domestic expertise, strategic reserves and patient investment in foundational research—may prove invaluable during a crisis. Enterprises are therefore being reconsidered not merely as engines of private profit, but as components of national resilience.</p>
+
+      <p>Seen in this light, science should not be treated as a priority that can safely take a back seat. It belongs near the centre of Singapore’s conception of Total Defence. Economic defence is not simply the pursuit of greater wealth; it is the cultivation of sufficient knowledge, capability and institutional resilience to preserve our agency in an increasingly uncertain world. A frontier-level scientific ecosystem would allow Singapore not merely to purchase technologies developed elsewhere, but to understand, adapt and, where necessary, create them for ourselves.</p>
+
+      <p>The emergence of AI systems capable of participating in scientific research does not eliminate this need. It may intensify it. If advanced scientific agents become widely available, every country gains access to more powerful tools, and the baseline for scientific competence rises accordingly. This is a Red Queen dynamic: when everyone can run faster, one must run faster merely to remain in place. The demand generated by geopolitical rivalry, technological competition and national survival may grow more quickly than AI can satisfy it.</p>
+
+      <p>Human judgement—the ability to identify important questions, recognise anomalous results, coordinate institutions and translate discovery into national capability—may consequently become more valuable, not less. This could produce something resembling Baumol’s cost disease: as AI makes the more routine components of research cheaper and more abundant, the remaining human bottlenecks acquire greater relative value. Frontier science is therefore not a luxury above some fixed threshold of sufficiency. The threshold itself is moving.</p>
+
+      <aside class="margin-note"><a href="https://en.wikipedia.org/wiki/Baumol_effect"><b>Baumol’s cost disease</b></a> describes the tendency for wages—and therefore costs—to rise in labour-intensive fields where <a href="https://en.wikipedia.org/wiki/Labor_productivity">productivity</a> improves slowly, because those fields must still compete for workers with sectors enjoying faster productivity growth. As the more efficient parts of a system become cheaper, its human bottlenecks stand out more sharply and account for a growing share of the total cost.</aside>
+
+      <blockquote class="pull-quote"><p>“When an empire comes to an end, with it ends all the universal concepts which an imperial system establishes…”</p><cite>Lee Kuan Yew, reunion dinner of the St Andrew’s Old Boys’ Association, 7 September 1968</cite></blockquote>
+
+      <p>Scientific achievement can also contribute to something less tangible but no less important: national identity. The discoveries of scientists become part of a country’s shared inheritance. Their lives become stories about what a people is capable of achieving. Such stories matter most in difficult times, when a nation must draw upon a sense of common purpose that cannot be manufactured at the moment it is needed.</p>
+
+      <p>This common purpose has become an increasingly scarce resource in Singapore. We began as a society divided by race, language and religion. Modernisation and the rise of English as a common language softened some of those divisions, but did not abolish them. They have increasingly been overlaid by divisions of class and socioeconomic opportunity, often obscured by the language of meritocracy. These differences are no longer merely abstract. They are becoming geographically visible as well: some Singaporeans move to neighbouring countries in search of a lower cost of living, while others leave for cities such as San Francisco or New York in pursuit of highly paid careers.</p>
+
+      <p>Mobility is not itself a betrayal of national identity; Singapore has always depended upon people moving through the world. The harder question is whether Singaporeans who follow increasingly different paths will continue to understand themselves as participants in a common national project. When a crisis comes, will we still feel sufficiently bound to one another to make sacrifices for people whose lives look very different from our own?</p>
+
+      <p>During our first six decades, Singapore concentrated on building a capable state. The work of the next six may be to deepen the nation: to create forms of belonging sturdy enough to survive prosperity, mobility and disagreement. Scientific enterprise can become part of that story. Laboratories, universities and technology companies can be places where Singaporeans work together on problems larger than themselves. Scientific accomplishments can give us shared figures, shared memories and shared reasons for confidence. They can help us imagine Singapore not merely as an efficient place in which to live, but as a people capable of contributing original knowledge to humanity.</p>
+
+      <p>Finally, Singapore must act as a responsible steward of its influence. Many Singaporeans encounter countries such as Kenya or Sri Lanka chiefly as case studies in school. Yet policymakers and citizens in those countries often study Singapore far more seriously. Our institutions are examined, our policies are imitated, and our successes are invoked as evidence of what a small postcolonial state might achieve.</p>
+
+      <aside class="margin-note">Kenya became independent in 1963, two years before Singapore separated from Malaysia. <a href="https://www.standardmedia.co.ke/business/amp/alexander-chagema/article/2001529503/kenya-vs-singapore-why-we-were-equals-in-1963-but-worlds-apart-today">Kenyan politicians</a> have therefore often compared the two postcolonial states and asked why their trajectories diverged so sharply. Sri Lanka offers an older reversal. Independent since 1948, Ceylon—and especially Colombo—once appeared more developed than postwar Singapore; Lee Kuan Yew recalled that Colombo was <a href="https://graphics.straitstimes.com/STI/STIMEDIA/ebooks/LKY_The_Man_And_His_Ideas.pdf">“a better city than Singapore”</a> when he first visited in 1956. Today, Sri Lankan leaders more often invoke Singapore as the model.</aside>
+
+      <p>Our attitude towards science therefore affects more than Singapore alone. If a good scientific ecosystem is fundamentally one that protects the ethos of science—the disciplined will to discover and tell the truth—then building such an ecosystem allows us to model that ethos for others. We should want to inhabit a region in which societies are committed to reality, evidence and honest inquiry, particularly in a world increasingly vulnerable to propaganda, tribalism and convenient falsehoods.</p>
+
+      <p>Perhaps this ethos is not only good for scientists. Perhaps it is one of the conditions of a healthy society. The fuller passage from Max Wertheimer quoted earlier expresses the stakes plainly:</p>
+
+      <blockquote class="pull-quote"><p>“Science is rooted in the will to truth. With the will to truth it stands or falls. Lower the standard even slightly and science becomes diseased at the core. Not only science, but man. The will to truth, pure and unadulterated, is among the essential conditions of his existence; if the standard is compromised he easily becomes a kind of tragic caricature of himself.”</p><cite>Max Wertheimer, “On Truth,” <em>Social Research</em>, vol. 1, no. 2 (1934), pp. 135–146</cite></blockquote>
+
+      <p>A frontier-level scientific ecosystem would therefore give Singapore more than discoveries, companies or strategic technologies. It would strengthen our resilience, enlarge our common story and deepen our commitment to truth. These are not peripheral benefits of science. In the world now emerging, they may be among the foundations of national survival.</p>
+    </div>
+
+    <div class="row">
+      <h2 id="parting-words">Parting words</h2>
+      <p>A clarification worth making before I conclude.</p>
+      <p>None of this should be read as a dismissal of what Singaporean science has already achieved. There is excellent work being done here. In machine learning—the field I know best—NUS researchers have contributed to papers such as <a href="https://arxiv.org/abs/1708.05031"><em>Neural Collaborative Filtering</em></a> and <a href="https://arxiv.org/abs/2401.11817"><em>Hallucination Is Inevitable</em></a>. Xavier Bresson, formerly at NTU and now at NUS, has helped shape the field of graph machine learning, while Roy Lee and his collaborators produced a substantial body of work at SUTD. These examples demonstrate that the talent and institutional foundations to build a frontier-level scientific ecosystem already exist.</p>
+      <p>This essay is already long enough, and in an age when attention is increasingly scarce, little would be gained by extending it further. In Part II, I will turn from ends to means: how Singapore might build a scientific ecosystem more closely aligned with the ethos of science—and, in doing so, produce better research and serve the nation more effectively.</p>
+      <p>Until then,<br>James</p>
+    </div>]]></content:encoded>
     </item>
   </channel>
 </rss>

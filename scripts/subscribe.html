@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subscribe via RSS · James Ming Liang Ang</title>
+  <link rel="canonical" href="https://jamesmldoesml.github.io/blogs/subscribe.html">
+  <link rel="alternate" type="application/rss+xml" title="Blog RSS" href="rss.xml">
+  <link rel="alternate" type="application/atom+xml" title="Blog Atom" href="feed.xml">
+  <link rel="stylesheet" href="../assets/feed.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || ""; } catch {}</script>
+</head>
+<body>
+  <main>
+    <a href="../writing.html">← All writing</a>
+    <h1>Subscribe via RSS</h1>
+    <p>Get new primers and essays by James Ming Liang Ang in your feed reader. Copy the address below, choose “Add feed” in your reader and paste it there.</p>
+    <div class="address">
+      <input aria-label="RSS feed address" readonly value="{{feed_url}}" onclick="this.select()">
+      <button type="button" hidden>Copy link</button>
+    </div>
+    <div role="status" aria-live="polite"></div>
+    <small>View the feed in <a href="rss.xml">RSS</a> or <a href="feed.xml">Atom</a>.</small>
+    <h2>Recent posts</h2>
+<!-- posts -->
+  </main>
+  <script>
+    const button = document.querySelector("button");
+    const field = document.querySelector("input");
+    const statusText = document.querySelector('[role="status"]');
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        statusText.textContent = "Feed address copied.";
+      } catch {
+        field.focus();
+        field.select();
+        statusText.textContent = "Address selected. Use your device’s Copy command.";
+      }
+    });
+  </script>
+</body>
+</html>

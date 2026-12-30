@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from xml.etree import ElementTree as ET
 from unittest.mock import patch
 
 import build
@@ -12,6 +13,26 @@ import check_links
 
 
 class SiteToolsTest(unittest.TestCase):
+    def test_subscription_page_and_feeds(self):
+        blog = build.ROOT / "blogs"
+        preview = (blog / "subscribe.html").read_text()
+        self.assertIn(f'value="{build.ORIGIN}/{build.FEED_PATH}"', preview)
+        for name in ("rss.xml", "feed.xml"):
+            self.assertIn('xml-stylesheet type="text/css" href="../assets/feed.css"',
+                          (blog / name).read_text())
+        items = ET.parse(blog / "rss.xml").findall("channel/item")
+        entries = ET.parse(blog / "feed.xml").findall("{*}entry")
+        self.assertTrue(items)
+        self.assertEqual(len(items), len(entries))
+        for item, entry in zip(items, entries):
+            url = item.findtext("link")
+            self.assertEqual(url, entry.findtext("{*}id"))
+            self.assertIn(f'href="{url}"', preview)
+            body = entry.findtext("{*}content")
+            self.assertEqual(body, item.findtext("{*}encoded"))
+            self.assertIn("<p", body)
+            self.assertNotIn("<script", body)
+
     def test_catalog_updates_text_metadata_and_citation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
